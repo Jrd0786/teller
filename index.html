@@ -120,6 +120,8 @@ function own(){const g=+$("#og").value;if(!(g>0))return;const v=N.map(()=>0);doc
 function stop(){if(cam){cam.getTracks().forEach(t=>t.stop());cam=null}const r=document.querySelector("#reader");if(r)r.innerHTML=""}
 let det,busy=false;
 async function detector(){if(!det){const m=await import("https://fastly.jsdelivr.net/npm/barcode-detector@3.0.1/dist/es/ponyfill.min.js");det=new m.BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e"]})}return det}
+const msg=t=>{const o=$("#res");if(o)o.textContent=t};
+const num=x=>+String(x).replace(",",".")||0;
 async function scan(){if(cam||busy)return;busy=true;
 try{msg("Scanner lädt …");const d=await detector();
 const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment",width:{ideal:1920},height:{ideal:1080}}});
