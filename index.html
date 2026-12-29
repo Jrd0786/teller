@@ -32,7 +32,6 @@ nav button.on{color:var(--acc)}
 <body>
 <main id="m"></main>
 <nav id="n"></nav>
-<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
 // Richtwerte je 100 g: kcal,Protein,Carbs,Fett,Ballast,Calcium,Eisen,Magnesium,Zink,Kalium,VitC,VitD,B12,Folat, ca. Preis €
 const F={
@@ -118,22 +117,26 @@ function use(k){if((log[day]||[]).length&&!confirm("An diesem Tag steht schon Es
 function week(){let n=0;[0,1,4,2,3,4,0].forEach((k,i)=>{const d=nextDay(day,i);if(!(log[d]||[]).length){add(d,entries(plan(P[k][1])));n++}});alert(n+" Tage eingetragen. Belegte Tage blieben unverändert.");tab=0;draw()}
 function addF(){const g=+$("#g").value,f=$("#f").value;if(g>0){add(day,entries([[f,g]]));tab=0;draw()}}
 function own(){const g=+$("#og").value;if(!(g>0))return;const v=N.map(()=>0);document.querySelectorAll(".o").forEach((e,i)=>v[i]=(+e.value||0)*g/100);add(day,[{n:$("#on").value||"Eigenes Produkt",g,v}]);tab=0;draw()}
-function stop(){if(cam){const c=cam;cam=null;c.stop().catch(()=>{})}}
-const msg=t=>{const o=$("#res");if(o)o.textContent=t};
-const num=x=>+String(x).replace(",",".")||0;
-async function scan(){if(cam)return;if(!window.Html5Qrcode)return msg("Scanner nicht geladen. Seite neu laden oder Nummer tippen.");
-msg("Kamera startet … bitte den Zugriff erlauben.");cam=new Html5Qrcode("reader");
-try{await cam.start({facingMode:"environment"},{fps:10},code=>{stop();$("#c").value=code;look(code)});msg("Barcode ruhig und gut beleuchtet vor die Kamera halten.")}
-catch(e){cam=null;msg("Live-Scan geht nicht ("+(e.name||e)+"). Nutze „Barcode fotografieren“.")}}
-async function photo(file){if(!file)return;if(!window.Html5Qrcode)return msg("Scanner nicht geladen. Seite neu laden.");
-stop();msg("Lese Foto …");try{const code=await new Html5Qrcode("reader").scanFile(file,false);$("#c").value=code;look(code)}
-catch(e){msg("Kein Barcode erkannt. Fotografiere näher und gerade, oder tippe die Nummer.")}}
+function stop(){if(cam){cam.getTracks().forEach(t=>t.stop());cam=null}const r=document.querySelector("#reader");if(r)r.innerHTML=""}
+let det,busy=false;
+async function detector(){if(!det){const m=await import("https://fastly.jsdelivr.net/npm/barcode-detector@3.0.1/dist/es/ponyfill.min.js");det=new m.BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e"]})}return det}
+async function scan(){if(cam||busy)return;busy=true;
+try{msg("Scanner lädt …");const d=await detector();
+const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment",width:{ideal:1920},height:{ideal:1080}}});
+const r=$("#reader");if(!r){st.getTracks().forEach(t=>t.stop());return}
+cam=st;const v=document.createElement("video");v.muted=true;v.playsInline=true;v.style.width="100%";v.srcObject=st;r.replaceChildren(v);await v.play();
+msg("Barcode gut beleuchtet, ca. 15 cm vor die Kamera halten.");
+const tick=async()=>{if(cam!==st)return;try{const h=await d.detect(v);if(h.length&&cam===st){const c=h[0].rawValue;stop();$("#c").value=c;look(c);return}}catch(e){msg("Scan-Fehler: "+(e.message||e))}setTimeout(tick,200)};tick()}
+catch(e){stop();msg("Scanner startet nicht: "+(e.message||e.name||e))}finally{busy=false}}
+async function photo(file){if(!file)return;stop();msg("Lese Foto …");
+try{const h=await(await detector()).detect(file);if(!h.length)return msg("Im Foto wurde kein Strichcode gelesen. Fotografiere näher und gerade.");$("#c").value=h[0].rawValue;look(h[0].rawValue)}
+catch(e){msg("Foto-Scan-Fehler: "+(e.message||e))}}
 async function look(code){code=code.replace(/\D/g,"");if(!code)return;const own=load("eigene",{})[code];
 if(own)return form(code,own.n,own.v,"Aus deinen gespeicherten Produkten.");
 msg("Suche …");let p;
 try{const j=await(await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,nutriments`)).json();p=j.product}
 catch(e){return form(code,"",[],"Datenbank nicht erreichbar. Du kannst die Werte selbst eintragen.")}
-if(!p)return form(code,"",[],"Nicht in der Datenbank. Trag die Werte einmal vom Etikett ab, dann kennt die App diesen Barcode.");
+if(!p)return form(code,"",[],"Code "+code+" gelesen, aber nicht in der Datenbank. Trag die Werte einmal vom Etikett ab, dann kennt die App diesen Barcode.");
 const u=p.nutriments||{};
 const v=KEYS.map((k,i)=>{let x=u[k+"_100g"];if(i==0&&x==null&&u.energy_100g!=null)x=u.energy_100g/4.184;
 if(x==null)return null;return +(x*(i<5?1:N[i][1]=="µg"?1e6:1e3)).toFixed(2)});
