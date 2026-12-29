@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Teller">
+<title>Teller – Kalorien &amp; Nährstoffe</title>
+<style>
+:root{color-scheme:light;--bg:#eef2ee;--card:#fff;--ink:#17231c;--mut:#5c6b62;--line:#d5ded7;--acc:#17714a;--on:#fff;--over:#b3261e}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101713;--card:#1a241e;--ink:#e8f0ea;--mut:#9bada1;--line:#2d3b32;--acc:#5fd39b;--on:#08130d;--over:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(80px + env(safe-area-inset-bottom))}
+main{max-width:560px;margin:auto;padding:12px}
+h2{font-size:1.15rem;margin:20px 0 8px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
+.big{font-size:3rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+small{color:var(--mut)}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.bar{height:7px;background:var(--line);border-radius:4px;overflow:hidden;margin:3px 0 10px}
+.bar i{display:block;height:100%;background:var(--acc)}
+input,select,button{font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-width:0}
+input,select{width:100%}
+button{background:var(--acc);color:var(--on);border:0;font-weight:600;flex:none}
+button.s{background:none;color:var(--acc);border:1px solid var(--line);padding:6px 10px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;color:var(--mut)}
+nav button.on{color:var(--acc)}
+#reader{margin-top:8px}
+</style>
+</head>
+<body>
+<main id="m"></main>
+<nav id="n"></nav>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+// Richtwerte je 100 g: kcal,Protein,Carbs,Fett,Ballast,Calcium,Eisen,Magnesium,Zink,Kalium,VitC,VitD,B12,Folat, ca. Preis €
+const F={
+"Whey":[390,78,7,6,0,450,1,80,3,500,0,0,1.5,10,2],
+"Reispudding (Pulver)":[370,7,82,1,1,10,.5,25,1,90,0,0,0,8,.8],
+"Banane":[93,1,20,.3,2,7,.4,31,.2,370,11,0,0,14,.17],
+"Honig":[320,.4,80,0,0,6,.4,3,.2,50,1,0,0,2,.7],
+"Magerquark":[68,12,4,.2,0,120,.2,11,.5,130,1,0,.8,16,.3],
+"Milch 1,5 %":[47,3.4,4.9,1.5,0,120,0,12,.4,155,1,0,.4,5,.11],
+"Haferflocken":[370,13,59,7,10,45,4.4,130,3.6,400,0,0,0,50,.15],
+"Apfel":[55,.3,12,.2,2,6,.2,6,.1,120,10,0,0,5,.3],
+"Erdnussmus":[600,26,12,50,8,50,2,170,3,650,0,0,0,90,.7],
+"Eier":[137,12,1,9.5,0,50,1.8,11,1.3,130,0,2.9,1.9,65,.45],
+"Vollkornbrot":[210,7,39,1.5,8,30,2.5,70,1.8,270,0,0,0,40,.3],
+"Gouda light":[270,30,0,17,0,900,.3,30,4,80,0,.3,2,20,1],
+"Hähnchenbrust (roh)":[110,23,0,1.5,0,10,.6,27,.8,300,0,0,.3,5,1],
+"Rinderhack mager":[170,21,0,9,0,10,2.2,22,4.5,330,0,0,2,8,1.2],
+"Thunfisch (Dose)":[110,25,0,1,0,10,1,30,.7,250,0,3,2,5,.9],
+"Lachs (TK)":[200,20,0,13,0,10,.4,27,.5,370,0,10,3,10,1.6],
+"Reis (trocken)":[350,7,78,1,1.4,10,.8,35,1.2,110,0,0,0,10,.2],
+"Nudeln (trocken)":[355,12,71,2,3,20,1.5,50,1.4,220,0,0,0,20,.15],
+"Kartoffeln":[75,2,15,.1,2,10,.6,22,.3,420,12,0,0,20,.13],
+"Linsen (trocken)":[340,24,50,1.5,11,70,7.5,120,3.5,900,4,0,0,200,.3],
+"Kidneybohnen (Dose)":[100,7,14,.5,6,40,2,35,1,350,0,0,0,50,.25],
+"TK-Gemüse":[35,2.5,4,.4,3,40,1,22,.4,250,30,0,0,60,.25],
+"Spinat (TK)":[25,3,1,.4,3,120,3,55,.5,400,25,0,0,120,.25],
+"Passierte Tomaten":[30,1.5,4.5,.2,1.5,15,.8,18,.2,370,10,0,0,15,.15],
+"Olivenöl":[884,0,0,100,0,0,0,0,0,0,0,0,0,0,.9]};
+const N=["Kalorien|kcal","Protein|g","Kohlenhydrate|g","Fett|g","Ballaststoffe|g","Calcium|mg","Eisen|mg","Magnesium|mg","Zink|mg","Kalium|mg","Vitamin C|mg","Vitamin D|µg","Vitamin B12|µg","Folat|µg"].map(x=>x.split("|"));
+const KEYS=["energy-kcal","proteins","carbohydrates","fat","fiber","calcium","iron","magnesium","zinc","potassium","vitamin-c","vitamin-d","vitamin-b12","folates"];
+// Mahlzeiten: [Name, Art, [[Lebensmittel, g]]]
+const M=[
+["Pre-Workout: Whey, Reispudding, Banane","pre",[["Whey",30],["Reispudding (Pulver)",60],["Banane",120],["Honig",15]]],
+["500 g Magerquark","extra",[["Magerquark",500]]],
+["Whey-Milch-Shake","extra",[["Whey",30],["Milch 1,5 %",300]]],
+["Haferflocken mit Apfel und Erdnussmus","früh",[["Haferflocken",80],["Milch 1,5 %",250],["Apfel",150],["Erdnussmus",15]]],
+["Rührei mit Brot und Käse","früh",[["Eier",180],["Vollkornbrot",120],["Gouda light",30]]],
+["Hähnchen, Reis, Gemüse","haupt",[["Hähnchenbrust (roh)",180],["Reis (trocken)",90],["TK-Gemüse",250],["Olivenöl",10]]],
+["Linsen-Bolognese","haupt",[["Linsen (trocken)",100],["Nudeln (trocken)",60],["Passierte Tomaten",200],["Olivenöl",10]]],
+["Nudeln mit Hackfleisch","haupt",[["Rinderhack mager",150],["Nudeln (trocken)",100],["Passierte Tomaten",200]]],
+["Kartoffeln, Spinat, Ei","haupt",[["Kartoffeln",350],["Eier",120],["Spinat (TK)",250],["Olivenöl",10]]],
+["Thunfischbrot mit Gemüse","haupt",[["Thunfisch (Dose)",130],["Vollkornbrot",150],["Gouda light",30],["TK-Gemüse",200]]],
+["Lachs, Kartoffeln, Gemüse","haupt",[["Lachs (TK)",125],["Kartoffeln",350],["TK-Gemüse",250]]],
+["Chili con Carne mit Reis","haupt",[["Rinderhack mager",100],["Kidneybohnen (Dose)",150],["Passierte Tomaten",200],["Reis (trocken)",60]]]];
+const P=[["Plan A: Hähnchen und Kartoffeln",[0,1,3,5,8]],["Plan B: Pasta und Thunfisch",[0,2,3,7,9]],["Plan C: Lachs und Linsen",[0,1,4,6,10]],["Plan D: Chili und Hähnchen",[0,2,3,11,5]],["Ruhetag",[1,4,6,10]]];
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+let log=load("log",{}),T=load("ziel",[2500,160,295,75,30,1000,11,350,14,4000,110,20,4,300]);
+const save=()=>{try{localStorage.setItem("log",JSON.stringify(log));localStorage.setItem("ziel",JSON.stringify(T))}catch(e){alert("Speichern fehlgeschlagen")}};
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+let day=iso(new Date()),tab=0,cam=null,sel=[];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const calc=(f,g)=>N.map((_,i)=>(F[f][i]||0)*g/100);
+const sum=a=>a.reduce((s,e)=>s.map((v,i)=>v+e.v[i]),N.map(()=>0));
+const entries=items=>items.map(([f,g])=>({n:f,g,v:calc(f,g)}));
+const price=items=>items.reduce((s,[f,g])=>s+F[f][14]*g/100,0);
+// Pre und Extra bleiben fix, die übrigen Portionen werden auf das Kalorienziel skaliert
+function plan(ids){const kc=it=>sum(entries(it))[0];let fix=0,flex=0;
+ids.forEach(i=>{const k=kc(M[i][2]);M[i][1]=="pre"||M[i][1]=="extra"?fix+=k:flex+=k});
+const x=flex?Math.min(1.35,Math.max(.7,(T[0]-fix)/flex)):1;
+return ids.flatMap(i=>M[i][1]=="pre"||M[i][1]=="extra"?M[i][2]:M[i][2].map(([f,g])=>[f,Math.round(g*x/5)*5]))}
+function add(d,list){log[d]=(log[d]||[]).concat(list);save()}
+const nextDay=(d,n)=>{const x=new Date(d+"T12:00");x.setDate(x.getDate()+n);return iso(x)};
+function heute(){const L=log[day]||[],S=sum(L),r=T[0]-S[0];
+return `<div class="row"><button class="s" onclick="go(-1)">Zurück</button><input type="date" value="${day}" onchange="day=this.value;draw()"><button class="s" onclick="go(1)">Weiter</button></div>
+<div class="box"><div class="big" style="color:var(${r<0?"--over":"--ink"})">${Math.abs(Math.round(r))}</div>kcal ${r<0?"über dem Ziel":"noch offen"}<br><small>${Math.round(S[0])} von ${T[0]} gegessen</small></div>
+<div class="box">${N.slice(1).map((n,j)=>{const i=j+1,o=T[i]-S[i];return `<div class="row"><span>${n[0]}</span><small>${o>0?"offen "+o.toFixed(o<10?1:0):"erreicht"} ${o>0?n[1]:""} (${S[i].toFixed(S[i]<10?1:0)}/${T[i]})</small></div><div class="bar"><i style="width:${Math.min(100,S[i]/T[i]*100)}%"></i></div>`}).join("")}<small>Mikronährstoffe sind Richtwerte. Bei Barcode-Produkten fehlen sie oft und zählen dann als 0.</small></div>
+<h2>Gegessen</h2>${L.map((e,i)=>`<div class="box row"><span>${esc(e.n)}<br><small>${e.g} g, ${Math.round(e.v[0])} kcal</small></span><button class="s" onclick="log[day].splice(${i},1);save();draw()">Löschen</button></div>`).join("")||"<small>Noch nichts eingetragen. Tippe unten auf „Essen“.</small>"}`}
+function essen(){return `<h2>Lebensmittel eintragen</h2><div class="box"><select id="f">${Object.keys(F).map(f=>`<option>${f}</option>`).join("")}</select><div class="row" style="margin-top:8px"><input id="g" type="number" inputmode="decimal" placeholder="Gramm"><button onclick="addF()">Eintragen</button></div></div>
+<h2>Barcode</h2><div class="box"><button onclick="scan()">Kamera-Scan starten</button><div id="reader"></div><div class="row" style="margin-top:8px"><input id="c" inputmode="numeric" placeholder="oder Nummer tippen"><button onclick="look($('#c').value)">Suchen</button></div><div id="res"></div></div>
+<h2>Eigenes Produkt (Werte je 100 g)</h2><div class="box"><input id="on" placeholder="Name">${N.slice(0,4).map((n,i)=>`<input class="o" type="number" inputmode="decimal" placeholder="${n[0]} (${n[1]})" style="margin-top:6px">`).join("")}<div class="row" style="margin-top:8px"><input id="og" type="number" inputmode="decimal" placeholder="gegessene Gramm"><button onclick="own()">Eintragen</button></div></div>`}
+function plaene(){return `<h2>Fertige Tagespläne</h2><small>Ab dem Datum im Tracker (${day}). Portionen passen sich deinem Ziel an.</small>${P.map((p,k)=>card(p[0],plan(p[1]),`<button onclick="use(${k})">Für diesen Tag</button>`)).join("")}
+<button onclick="week()">7 Tage eintragen (5 Training, 2 Ruhe)</button>
+<h2>Selbst zusammenstellen</h2>${M.map((m,i)=>`<label class="box row"><span>${m[0]}<br><small>${Math.round(sum(entries(m[2]))[0])} kcal, ${Math.round(sum(entries(m[2]))[1])} g Protein, ca. ${price(m[2]).toFixed(2)} €</small></span><input type="checkbox" style="width:22px;height:22px" ${sel.includes(i)?"checked":""} onchange="pick(${i})"></label>`).join("")}
+<div class="box" id="own">${preview()}</div>`}
+function card(t,it,btn){const s=sum(entries(it));return `<div class="box"><b>${t}</b><br><small>${Math.round(s[0])} kcal, ${Math.round(s[1])} g Protein, ca. ${price(it).toFixed(2)} € pro Tag</small><details><summary>Zutaten</summary>${it.map(([f,g])=>`<div>${g} g ${f}</div>`).join("")}</details>${btn}</div>`}
+function preview(){if(!sel.length)return"<small>Wähle oben Mahlzeiten aus.</small>";const it=sel.flatMap(i=>M[i][2]);return card("Deine Auswahl",it,`<button onclick="add(day,entries(sel.flatMap(i=>M[i][2])));sel=[];tab=0;draw()">In den Tag eintragen</button>`)}
+function ziele(){return `<h2>Deine Ziele pro Tag</h2><div class="box">${N.map((n,i)=>`<label>${n[0]} (${n[1]})<input type="number" value="${T[i]}" onchange="T[${i}]=+this.value||T[${i}];save()"></label>`).join("")}</div>`}
+function draw(){stop();$("#m").innerHTML=[heute,essen,plaene,ziele][tab]();$("#n").innerHTML=["Heute","Essen","Pläne","Ziele"].map((t,i)=>`<button class="${i==tab?"on":""}" onclick="tab=${i};draw();scrollTo(0,0)">${t}</button>`).join("")}
+function go(n){day=nextDay(day,n);draw()}
+function pick(i){sel=sel.includes(i)?sel.filter(x=>x!=i):sel.concat(i);$("#own").innerHTML=preview()}
+function use(k){if((log[day]||[]).length&&!confirm("An diesem Tag steht schon Essen. Zusätzlich eintragen?"))return;add(day,entries(plan(P[k][1])));tab=0;draw()}
+function week(){let n=0;[0,1,4,2,3,4,0].forEach((k,i)=>{const d=nextDay(day,i);if(!(log[d]||[]).length){add(d,entries(plan(P[k][1])));n++}});alert(n+" Tage eingetragen. Belegte Tage blieben unverändert.");tab=0;draw()}
+function addF(){const g=+$("#g").value,f=$("#f").value;if(g>0){add(day,entries([[f,g]]));tab=0;draw()}}
+function own(){const g=+$("#og").value;if(!(g>0))return;const v=N.map(()=>0);document.querySelectorAll(".o").forEach((e,i)=>v[i]=(+e.value||0)*g/100);add(day,[{n:$("#on").value||"Eigenes Produkt",g,v}]);tab=0;draw()}
+function stop(){if(cam){const c=cam;cam=null;c.stop().catch(()=>{})}}
+async function scan(){if(cam)return;if(!window.Html5Qrcode)return alert("Scanner nicht geladen. Bitte Nummer tippen.");
+cam=new Html5Qrcode("reader");try{await cam.start({facingMode:"environment"},{fps:10,qrbox:{width:260,height:140}},code=>{stop();$("#c").value=code;look(code)})}catch(e){cam=null;alert("Kamera nicht verfügbar. Erlaube den Zugriff oder tippe die Nummer.")}}
+async function look(code){code=code.replace(/\D/g,"");const out=$("#res");if(!code)return;out.textContent="Suche …";
+try{const j=await(await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,nutriments`)).json();
+const p=j.product,u=p&&p.nutriments;if(!u||u["energy-kcal_100g"]==null){out.textContent="Nicht gefunden oder ohne Nährwerte. Trag es unten als eigenes Produkt ein.";return}
+const per=KEYS.map((k,i)=>(+u[k+"_100g"]||0)*(i<5?1:["µg"].includes(N[i][1])?1e6:1e3));
+out.innerHTML=`<p><b>${esc(p.product_name||code)}</b><br><small>${Math.round(per[0])} kcal, ${per[1]} g Protein je 100 g</small></p><div class="row"><input id="bg" type="number" inputmode="decimal" placeholder="Gramm"><button id="ba">Eintragen</button></div>`;
+$("#ba").onclick=()=>{const g=+$("#bg").value;if(g>0){add(day,[{n:p.product_name||code,g,v:per.map(x=>x*g/100)}]);tab=0;draw()}}}
+catch(e){out.textContent="Keine Verbindung zur Produktdatenbank. Versuch es erneut."}}
+draw();
+</script>
+</body>
+</html>
