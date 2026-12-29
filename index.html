@@ -102,7 +102,7 @@ return `<div class="row"><button class="s" onclick="go(-1)">Zurück</button><inp
 <div class="box">${N.slice(1).map((n,j)=>{const i=j+1,o=T[i]-S[i];return `<div class="row"><span>${n[0]}</span><small>${o>0?"offen "+o.toFixed(o<10?1:0):"erreicht"} ${o>0?n[1]:""} (${S[i].toFixed(S[i]<10?1:0)}/${T[i]})</small></div><div class="bar"><i style="width:${Math.min(100,S[i]/T[i]*100)}%"></i></div>`}).join("")}<small>Mikronährstoffe sind Richtwerte. Bei Barcode-Produkten fehlen sie oft und zählen dann als 0.</small></div>
 <h2>Gegessen</h2>${L.map((e,i)=>`<div class="box row"><span>${esc(e.n)}<br><small>${e.g} g, ${Math.round(e.v[0])} kcal</small></span><button class="s" onclick="log[day].splice(${i},1);save();draw()">Löschen</button></div>`).join("")||"<small>Noch nichts eingetragen. Tippe unten auf „Essen“.</small>"}`}
 function essen(){return `<h2>Lebensmittel eintragen</h2><div class="box"><select id="f">${Object.keys(F).map(f=>`<option>${f}</option>`).join("")}</select><div class="row" style="margin-top:8px"><input id="g" type="number" inputmode="decimal" placeholder="Gramm"><button onclick="addF()">Eintragen</button></div></div>
-<h2>Barcode</h2><div class="box"><button onclick="scan()">Kamera-Scan starten</button><div id="reader"></div><div class="row" style="margin-top:8px"><input id="c" inputmode="numeric" placeholder="oder Nummer tippen"><button onclick="look($('#c').value)">Suchen</button></div><div id="res"></div></div>
+<h2>Barcode</h2><div class="box"><button onclick="scan()">Kamera-Scan starten</button><label style="display:block;margin-top:10px">Barcode fotografieren<input type="file" accept="image/*" capture="environment" onchange="photo(this.files[0])"></label><div id="reader"></div><div class="row" style="margin-top:8px"><input id="c" inputmode="numeric" placeholder="oder Nummer tippen"><button onclick="look($('#c').value)">Suchen</button></div><div id="res"></div></div>
 <h2>Eigenes Produkt (Werte je 100 g)</h2><div class="box"><input id="on" placeholder="Name">${N.slice(0,4).map((n,i)=>`<input class="o" type="number" inputmode="decimal" placeholder="${n[0]} (${n[1]})" style="margin-top:6px">`).join("")}<div class="row" style="margin-top:8px"><input id="og" type="number" inputmode="decimal" placeholder="gegessene Gramm"><button onclick="own()">Eintragen</button></div></div>`}
 function plaene(){return `<h2>Fertige Tagespläne</h2><small>Ab dem Datum im Tracker (${day}). Portionen passen sich deinem Ziel an.</small>${P.map((p,k)=>card(p[0],plan(p[1]),`<button onclick="use(${k})">Für diesen Tag</button>`)).join("")}
 <button onclick="week()">7 Tage eintragen (5 Training, 2 Ruhe)</button>
@@ -119,15 +119,33 @@ function week(){let n=0;[0,1,4,2,3,4,0].forEach((k,i)=>{const d=nextDay(day,i);i
 function addF(){const g=+$("#g").value,f=$("#f").value;if(g>0){add(day,entries([[f,g]]));tab=0;draw()}}
 function own(){const g=+$("#og").value;if(!(g>0))return;const v=N.map(()=>0);document.querySelectorAll(".o").forEach((e,i)=>v[i]=(+e.value||0)*g/100);add(day,[{n:$("#on").value||"Eigenes Produkt",g,v}]);tab=0;draw()}
 function stop(){if(cam){const c=cam;cam=null;c.stop().catch(()=>{})}}
-async function scan(){if(cam)return;if(!window.Html5Qrcode)return alert("Scanner nicht geladen. Bitte Nummer tippen.");
-cam=new Html5Qrcode("reader");try{await cam.start({facingMode:"environment"},{fps:10,qrbox:{width:260,height:140}},code=>{stop();$("#c").value=code;look(code)})}catch(e){cam=null;alert("Kamera nicht verfügbar. Erlaube den Zugriff oder tippe die Nummer.")}}
-async function look(code){code=code.replace(/\D/g,"");const out=$("#res");if(!code)return;out.textContent="Suche …";
-try{const j=await(await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,nutriments`)).json();
-const p=j.product,u=p&&p.nutriments;if(!u||u["energy-kcal_100g"]==null){out.textContent="Nicht gefunden oder ohne Nährwerte. Trag es unten als eigenes Produkt ein.";return}
-const per=KEYS.map((k,i)=>(+u[k+"_100g"]||0)*(i<5?1:["µg"].includes(N[i][1])?1e6:1e3));
-out.innerHTML=`<p><b>${esc(p.product_name||code)}</b><br><small>${Math.round(per[0])} kcal, ${per[1]} g Protein je 100 g</small></p><div class="row"><input id="bg" type="number" inputmode="decimal" placeholder="Gramm"><button id="ba">Eintragen</button></div>`;
-$("#ba").onclick=()=>{const g=+$("#bg").value;if(g>0){add(day,[{n:p.product_name||code,g,v:per.map(x=>x*g/100)}]);tab=0;draw()}}}
-catch(e){out.textContent="Keine Verbindung zur Produktdatenbank. Versuch es erneut."}}
+const msg=t=>{const o=$("#res");if(o)o.textContent=t};
+const num=x=>+String(x).replace(",",".")||0;
+async function scan(){if(cam)return;if(!window.Html5Qrcode)return msg("Scanner nicht geladen. Seite neu laden oder Nummer tippen.");
+msg("Kamera startet … bitte den Zugriff erlauben.");cam=new Html5Qrcode("reader");
+try{await cam.start({facingMode:"environment"},{fps:10},code=>{stop();$("#c").value=code;look(code)});msg("Barcode ruhig und gut beleuchtet vor die Kamera halten.")}
+catch(e){cam=null;msg("Live-Scan geht nicht ("+(e.name||e)+"). Nutze „Barcode fotografieren“.")}}
+async function photo(file){if(!file)return;if(!window.Html5Qrcode)return msg("Scanner nicht geladen. Seite neu laden.");
+stop();msg("Lese Foto …");try{const code=await new Html5Qrcode("reader").scanFile(file,false);$("#c").value=code;look(code)}
+catch(e){msg("Kein Barcode erkannt. Fotografiere näher und gerade, oder tippe die Nummer.")}}
+async function look(code){code=code.replace(/\D/g,"");if(!code)return;const own=load("eigene",{})[code];
+if(own)return form(code,own.n,own.v,"Aus deinen gespeicherten Produkten.");
+msg("Suche …");let p;
+try{const j=await(await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,nutriments`)).json();p=j.product}
+catch(e){return form(code,"",[],"Datenbank nicht erreichbar. Du kannst die Werte selbst eintragen.")}
+if(!p)return form(code,"",[],"Nicht in der Datenbank. Trag die Werte einmal vom Etikett ab, dann kennt die App diesen Barcode.");
+const u=p.nutriments||{};
+const v=KEYS.map((k,i)=>{let x=u[k+"_100g"];if(i==0&&x==null&&u.energy_100g!=null)x=u.energy_100g/4.184;
+if(x==null)return null;return +(x*(i<5?1:N[i][1]=="µg"?1e6:1e3)).toFixed(2)});
+form(code,p.product_name||"",v,"Gefunden. Leere Felder fehlen in der Datenbank, ergänze sie vom Etikett.")}
+function form(code,name,v,info){const o=$("#res");if(!o)return;
+o.innerHTML=`<p><small>${info}</small></p><input id="pn" placeholder="Produktname" value="${esc(name)}"><p><b>Werte je 100 g</b></p>${N.map((n,i)=>`<label>${n[0]} (${n[1]})<input class="pv" inputmode="decimal" value="${v[i]??""}"></label>`).join("")}<div class="row" style="margin-top:8px"><input id="bg" inputmode="decimal" placeholder="gegessene Gramm"><button id="ba">Eintragen</button></div><button class="s" id="bs" style="margin-top:8px">Nur Produkt speichern</button>`;
+const keep=()=>{const raw=[...document.querySelectorAll(".pv")].map(e=>e.value.trim());
+if(!raw[0]){alert("Bitte mindestens die Kalorien je 100 g eintragen.");return}
+const d={n:$("#pn").value||code,v:raw.map(x=>x===""?null:num(x))},all=load("eigene",{});all[code]=d;
+try{localStorage.setItem("eigene",JSON.stringify(all))}catch(e){alert("Speichern fehlgeschlagen")}return d};
+$("#bs").onclick=()=>{if(keep())$("#bs").textContent="Gespeichert"};
+$("#ba").onclick=()=>{const g=num($("#bg").value);if(!(g>0))return alert("Bitte die gegessenen Gramm eintragen.");const d=keep();if(d){add(day,[{n:d.n,g,v:d.v.map(x=>(x||0)*g/100)}]);tab=0;draw()}}}
 draw();
 </script>
 </body>
